@@ -324,59 +324,107 @@ export async function getAuditLogs(options: {
   action?: string;
   entityType?: string;
   organizationId?: string;
+  dateFrom?: string;
+  dateTo?: string;
 }) {
-  const page = Number(options.page) || 1;
-  const limit = Number(options.limit) || 20;
+  const page = Math.max(1, Number(options.page) || 1);
+  const limit = Math.min(100, Math.max(5, Number(options.limit) || 25));
   const skip = (page - 1) * limit;
 
   const where: any = {};
 
-  if (options.action) {
-    where.action = { contains: options.action, mode: 'insensitive' };
+  if (options.action && options.action !== 'all') {
+    where.action = { equals: options.action, mode: 'insensitive' };
   }
-  if (options.entityType) {
-    where.entityType = { contains: options.entityType, mode: 'insensitive' };
+  if (options.entityType && options.entityType !== 'all') {
+    where.entityType = { equals: options.entityType, mode: 'insensitive' };
   }
-  if (options.organizationId) {
+  if (options.organizationId && options.organizationId !== 'all') {
     where.organizationId = options.organizationId;
   }
-  if (options.search) {
+
+  if (options.dateFrom || options.dateTo) {
+    where.createdAt = {};
+    if (options.dateFrom) {
+      const fromDate = new Date(options.dateFrom);
+      if (!isNaN(fromDate.getTime())) {
+        where.createdAt.gte = fromDate;
+      }
+    }
+    if (options.dateTo) {
+      const toDate = new Date(options.dateTo);
+      if (!isNaN(toDate.getTime())) {
+        where.createdAt.lte = toDate;
+      }
+    }
+    if (Object.keys(where.createdAt).length === 0) {
+      delete where.createdAt;
+    }
+  }
+
+  const trimmedSearch = (options.search || '').trim();
+  if (trimmedSearch) {
     where.OR = [
-      { action: { contains: options.search, mode: 'insensitive' } },
-      { entityType: { contains: options.search, mode: 'insensitive' } },
-      { ipAddress: { contains: options.search, mode: 'insensitive' } },
-      { user: { email: { contains: options.search, mode: 'insensitive' } } },
-      { user: { firstName: { contains: options.search, mode: 'insensitive' } } },
-      { user: { lastName: { contains: options.search, mode: 'insensitive' } } },
+      { action: { contains: trimmedSearch, mode: 'insensitive' } },
+      { entityType: { contains: trimmedSearch, mode: 'insensitive' } },
+      { entityId: { contains: trimmedSearch, mode: 'insensitive' } },
+      { ipAddress: { contains: trimmedSearch, mode: 'insensitive' } },
+      { user: { email: { contains: trimmedSearch, mode: 'insensitive' } } },
+      { user: { firstName: { contains: trimmedSearch, mode: 'insensitive' } } },
+      { user: { lastName: { contains: trimmedSearch, mode: 'insensitive' } } },
+      { organization: { name: { contains: trimmedSearch, mode: 'insensitive' } } },
     ];
   }
 
-  const [logs, total] = await Promise.all([
-    prisma.auditLog.findMany({
-      where,
-      skip,
-      take: limit,
-      orderBy: { createdAt: 'desc' },
-      include: {
-        user: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            role: true,
-          }
+  const last24hDate = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+  const [logs, total, totalAll, last24hCount, latestLog, distinctActions, distinctEntities] =
+    await Promise.all([
+      prisma.auditLog.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              role: true,
+            },
+          },
+          organization: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
         },
-        organization: {
-          select: {
-            id: true,
-            name: true,
-          }
-        }
-      }
-    }),
-    prisma.auditLog.count({ where })
-  ]);
+      }),
+      prisma.auditLog.count({ where }),
+      prisma.auditLog.count(),
+      prisma.auditLog.count({ where: { createdAt: { gte: last24hDate } } }),
+      prisma.auditLog.findFirst({
+        orderBy: { createdAt: 'desc' },
+        select: {
+          action: true,
+          entityType: true,
+          createdAt: true,
+        },
+      }),
+      prisma.auditLog.findMany({
+        distinct: ['action'],
+        select: { action: true },
+        orderBy: { action: 'asc' },
+      }),
+      prisma.auditLog.findMany({
+        distinct: ['entityType'],
+        select: { entityType: true },
+        orderBy: { entityType: 'asc' },
+      }),
+    ]);
 
   return {
     data: logs,
@@ -384,8 +432,17 @@ export async function getAuditLogs(options: {
       total,
       page,
       limit,
-      totalPages: Math.ceil(total / limit)
-    }
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+    summary: {
+      totalAll,
+      last24hCount,
+      latestEvent: latestLog,
+    },
+    filters: {
+      actions: distinctActions.map((a) => a.action).filter(Boolean),
+      entityTypes: distinctEntities.map((e) => e.entityType).filter(Boolean),
+    },
   };
 }
 

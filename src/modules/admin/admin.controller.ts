@@ -20,6 +20,8 @@ export const getAuditLogs = asyncHandler(async (req: Request, res: Response) => 
     action: req.query.action as string,
     entityType: req.query.entityType as string,
     organizationId: req.query.organizationId as string,
+    dateFrom: req.query.dateFrom as string,
+    dateTo: req.query.dateTo as string,
   });
   return sendSuccess(res, result, 'Journaux de la piste d\'audit récupérés.');
 });
