@@ -4,7 +4,7 @@ import { authenticate } from '@/shared/middlewares/auth.middleware';
 import { authorize } from '@/shared/middlewares/rbac.middleware';
 import { validate } from '@/shared/middlewares/validate.middleware';
 import { uploadSingle } from '@/shared/middlewares/upload.middleware';
-import { CreatePlanSchema, DeclareSubscriptionPaymentSchema, InitiateSaspayPaymentSchema, ValidateSubscriptionPaymentSchema } from './subscriptions.schema';
+import { CreatePlanSchema, UpdatePlanSchema, DeclareSubscriptionPaymentSchema, InitiateSaspayPaymentSchema, ValidateSubscriptionPaymentSchema } from './subscriptions.schema';
 
 const router = Router();
 
@@ -34,6 +34,7 @@ router.post(
 router.put(
   '/plans/:id',
   authorize('super_admin'),
+  validate(UpdatePlanSchema),
   subscriptionsController.updatePlan
 );
 

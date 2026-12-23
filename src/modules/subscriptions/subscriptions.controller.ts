@@ -1,10 +1,24 @@
 import { Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
+import { env } from '@/config/env';
 import { SubscriptionsService } from './subscriptions.service';
 import { sendSuccess, asyncHandler } from '@/shared/helpers/response';
 import { CreatePlanSchema, DeclareSubscriptionPaymentSchema, ValidateSubscriptionPaymentSchema } from './subscriptions.schema';
 import { ForbiddenError } from '@/shared/errors/AppError';
 
 const subscriptionsService = new SubscriptionsService();
+
+function isSuperAdminRequest(req: Request): boolean {
+  if (req.user?.role === 'super_admin') return true;
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return false;
+  try {
+    const decoded = jwt.verify(authHeader.slice(7), env.JWT_ACCESS_SECRET) as any;
+    return decoded?.role === 'super_admin';
+  } catch {
+    return false;
+  }
+}
 
 export const subscriptionsController = {
 
@@ -20,8 +34,8 @@ export const subscriptionsController = {
   }),
 
   listPlans: asyncHandler(async (req: Request, res: Response) => {
-    const isSuperAdmin = req.user?.role === 'super_admin';
-    const includeInactive = req.query.includeInactive === 'true' || isSuperAdmin;
+    const isSuperAdmin = isSuperAdminRequest(req);
+    const includeInactive = isSuperAdmin && req.query.includeInactive === 'true';
     const plans = await subscriptionsService.listPlans(includeInactive);
     return sendSuccess(res, plans, 'Plans d\'abonnements récupérés avec succès');
   }),

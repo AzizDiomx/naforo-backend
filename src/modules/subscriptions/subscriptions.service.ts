@@ -91,8 +91,11 @@ export class SubscriptionsService {
       }
     }
 
-    // Règle 3: Exclusivité du badge "Recommandé"
+    // Règle 3: Exclusivité du badge "Recommandé" (et interdiction sur une formule bloquée)
     if (data.isRecommended === true) {
+      if (data.isActive === false || (!existing.isActive && data.isActive !== true)) {
+        throw new BadRequestError("Impossible de recommander une formule bloquée ou archivée. Réactivez-la d'abord.");
+      }
       await prisma.subscriptionPlan.updateMany({
         where: { id: { not: id } },
         data: { isRecommended: false },
@@ -100,8 +103,23 @@ export class SubscriptionsService {
     }
 
     // Règle 4: Le code machine est immuable pour préserver les middlewares
-    const { ...sanitizedData } = data;
-    delete (sanitizedData as any).code;
+    // Liste blanche stricte des champs modifiables
+    const sanitizedData: Record<string, any> = {};
+    if (data.name !== undefined) sanitizedData.name = data.name.trim();
+    if (data.description !== undefined) sanitizedData.description = data.description ?? undefined;
+    if (data.priceMonthlyXof !== undefined) sanitizedData.priceMonthlyXof = Number(data.priceMonthlyXof);
+    if (data.yearlyDiscountPercent !== undefined) {
+      sanitizedData.yearlyDiscountPercent = existing.code === 'starter' ? 0 : Number(data.yearlyDiscountPercent);
+    }
+    if (data.maxProperties !== undefined) sanitizedData.maxProperties = Number(data.maxProperties);
+    if (data.maxLots !== undefined) sanitizedData.maxLots = Number(data.maxLots);
+    if (data.maxTenants !== undefined) sanitizedData.maxTenants = Number(data.maxTenants);
+    if (data.features !== undefined) sanitizedData.features = data.features;
+    if (data.isRecommended !== undefined) sanitizedData.isRecommended = Boolean(data.isRecommended);
+    if (data.isActive !== undefined) {
+      sanitizedData.isActive = Boolean(data.isActive);
+      if (!sanitizedData.isActive) sanitizedData.isRecommended = false;
+    }
 
     return subscriptionsRepository.updatePlan(id, sanitizedData);
   }
@@ -117,7 +135,10 @@ export class SubscriptionsService {
       throw new BadRequestError("Le forfait Starter est le socle d'onboarding obligatoire de Naforo. Il ne peut pas être bloqué ou archivé.");
     }
 
-    return subscriptionsRepository.updatePlan(id, { isActive });
+    return subscriptionsRepository.updatePlan(id, {
+      isActive,
+      ...(isActive ? {} : { isRecommended: false }),
+    });
   }
 
   async deletePlan(id: string) {

@@ -3,15 +3,30 @@ import { z } from 'zod';
 export const CreatePlanSchema = z.object({
   body: z.object({
     name: z.string().min(1, 'Le nom est requis'),
-    code: z.string().min(1, 'Le code est requis'),
+    code: z.string().min(1, 'Le code est requis').regex(/^[a-z0-9_-]+$/i, 'Le code ne doit contenir que des lettres, chiffres, tirets ou underscores'),
     description: z.string().optional(),
-    priceMonthlyXof: z.number().nonnegative('Le prix doit être positif ou nul'),
-    yearlyDiscountPercent: z.number().int().min(0).max(100).default(20),
-    maxProperties: z.number().int().nonnegative('La limite de biens doit être positive ou nulle'),
-    maxLots: z.number().int().nonnegative('La limite de lots doit être positive ou nulle').default(1),
-    maxTenants: z.number().int().nonnegative('La limite de locataires doit être positive ou nulle'),
+    priceMonthlyXof: z.coerce.number().nonnegative('Le prix trimestriel doit être positif ou nul'),
+    yearlyDiscountPercent: z.coerce.number().int().min(0, 'Remise min 0%').max(100, 'Remise max 100%').default(20),
+    maxProperties: z.coerce.number().int().min(1, 'La limite de biens doit être au moins 1'),
+    maxLots: z.coerce.number().int().min(1, 'La limite de lots doit être au moins 1').default(1),
+    maxTenants: z.coerce.number().int().min(1, 'La limite de locataires doit être au moins 1'),
     features: z.array(z.string()).default([]),
     isRecommended: z.boolean().default(false),
+  }),
+});
+
+export const UpdatePlanSchema = z.object({
+  body: z.object({
+    name: z.string().min(1, 'Le nom est requis').optional(),
+    description: z.string().nullable().optional(),
+    priceMonthlyXof: z.coerce.number().nonnegative('Le prix trimestriel doit être positif ou nul').optional(),
+    yearlyDiscountPercent: z.coerce.number().int().min(0, 'Remise min 0%').max(100, 'Remise max 100%').optional(),
+    maxProperties: z.coerce.number().int().min(1, 'La limite de biens doit être au moins 1').optional(),
+    maxLots: z.coerce.number().int().min(1, 'La limite de lots doit être au moins 1').optional(),
+    maxTenants: z.coerce.number().int().min(1, 'La limite de locataires doit être au moins 1').optional(),
+    features: z.array(z.string()).optional(),
+    isRecommended: z.boolean().optional(),
+    isActive: z.boolean().optional(),
   }),
 });
 

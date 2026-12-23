@@ -65,7 +65,7 @@ export const subscriptionsRepository = {
           }
         }
       },
-      orderBy: { createdAt: 'asc' }
+      orderBy: [{ priceMonthlyXof: 'asc' }, { createdAt: 'asc' }]
     });
   },
 
