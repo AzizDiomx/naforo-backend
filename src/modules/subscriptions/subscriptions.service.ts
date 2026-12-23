@@ -361,7 +361,7 @@ export class SubscriptionsService {
     userId: string,
     data: {
       planId: string;
-      billingCycle: 'monthly' | 'yearly';
+      billingCycle: 'quarterly' | 'yearly' | 'monthly';
       paymentMethod: string;
       transactionNumber?: string;
       paymentDate: Date;
@@ -405,12 +405,16 @@ export class SubscriptionsService {
     }
 
     // Calcul du prix final directement depuis le forfait en base (SubscriptionPlan)
-    const baseMonthly = Number(plan.priceMonthlyXof);
+    // priceMonthlyXof représente désormais le tarif trimestriel (pour 3 mois).
+    // Annuel = 4 trimestres (12 mois) avec remise (ex: -20%).
+    const normalizedCycle: 'quarterly' | 'yearly' =
+      data.billingCycle === 'yearly' ? 'yearly' : 'quarterly';
+    const baseQuarterly = Number(plan.priceMonthlyXof);
     const discountPercent = Number(plan.yearlyDiscountPercent ?? 20);
     const price =
-      data.billingCycle === 'yearly'
-        ? Math.round(baseMonthly * 12 * (1 - discountPercent / 100))
-        : Math.round(baseMonthly);
+      normalizedCycle === 'yearly'
+        ? Math.round(baseQuarterly * 4 * (1 - discountPercent / 100))
+        : Math.round(baseQuarterly);
 
     // Récupérer l'abonnement actuel sans en modifier le planId
     let activeSub = await subscriptionsRepository.getActiveSubscription(organizationId);
@@ -435,7 +439,7 @@ export class SubscriptionsService {
       organizationId,
       subscriptionId: activeSub!.id,
       targetPlanId: plan.id,
-      billingCycle: data.billingCycle,
+      billingCycle: normalizedCycle,
       amountXof: price,
       paymentMethod: data.paymentMethod,
       transactionNumber: data.transactionNumber,
@@ -561,11 +565,12 @@ export class SubscriptionsService {
       }
     }
 
-    // 2. Calcul de la période de validité de la souscription
-    const billingCycle =
+    // 2. Calcul de la période de validité de la souscription (Trimestriel = 90 jours / 3 mois, Annuel = 365 jours / 12 mois)
+    const rawCycle =
       payment.billingCycle ||
-      (Number(payment.amountXof) > Number(plan.priceMonthlyXof) * 6 ? 'yearly' : 'monthly');
-    const durationDays = billingCycle === 'yearly' ? 365 : 30;
+      (Number(payment.amountXof) > Number(plan.priceMonthlyXof) * 2 ? 'yearly' : 'quarterly');
+    const billingCycle: 'quarterly' | 'yearly' = rawCycle === 'yearly' ? 'yearly' : 'quarterly';
+    const durationDays = billingCycle === 'yearly' ? 365 : 90;
 
     let startDate = new Date();
     // Si l'abonnement actuel est encore actif dans le futur, on prolonge à partir de la date de fin
@@ -675,7 +680,7 @@ export class SubscriptionsService {
         orgName: org?.name || 'Votre Organisation',
         recipientName: primaryRecipientName,
         planName: plan.name,
-        billingCycle: billingCycle === 'yearly' ? 'Annuel (12 mois)' : 'Mensuel (30 jours)',
+        billingCycle: billingCycle === 'yearly' ? 'Annuel (12 mois)' : 'Trimestriel (3 mois)',
         amount: formatCurrency(Number(payment.amountXof)),
         reference: payment.paymentReference,
         paymentMethod: payment.paymentMethod.replace(/_/g, ' ').toUpperCase(),
@@ -777,7 +782,7 @@ export class SubscriptionsService {
     userId: string,
     data: {
       planId: string;
-      billingCycle: 'monthly' | 'yearly';
+      billingCycle: 'quarterly' | 'yearly' | 'monthly';
       mode: 'checkout' | 'softpay';
       country?: string;
       network?: string;
@@ -797,17 +802,20 @@ export class SubscriptionsService {
       throw new NotFoundError("Le plan sélectionné n'existe pas ou est inactif");
     }
 
-    // Calcul du prix final conforme aux paramètres du plan
-    const baseMonthly = Number(plan.priceMonthlyXof);
-    if (baseMonthly <= 0) {
+    // Calcul du prix final conforme aux paramètres du plan (tarif de base pour 3 mois)
+    // Annuel = 4 trimestres × (1 - remise/100)
+    const normalizedCycle: 'quarterly' | 'yearly' =
+      data.billingCycle === 'yearly' ? 'yearly' : 'quarterly';
+    const baseQuarterly = Number(plan.priceMonthlyXof);
+    if (baseQuarterly <= 0) {
       throw new BadRequestError("Le forfait gratuit ne nécessite pas de paiement via SasPay.");
     }
 
     const discountPercent = Number(plan.yearlyDiscountPercent ?? 20);
     const price =
-      data.billingCycle === 'yearly'
-        ? Math.round(baseMonthly * 12 * (1 - discountPercent / 100))
-        : Math.round(baseMonthly);
+      normalizedCycle === 'yearly'
+        ? Math.round(baseQuarterly * 4 * (1 - discountPercent / 100))
+        : Math.round(baseQuarterly);
 
     // Contrôle préventif des quotas en cas de rétrogradation (downgrade)
     const usage = await getOrganizationUsage(organizationId);
@@ -860,7 +868,7 @@ export class SubscriptionsService {
     }
 
     const paymentReference = generateReference('SUB');
-    const cycleLabel = data.billingCycle === 'yearly' ? 'Annuel (12 mois)' : 'Mensuel (30 jours)';
+    const cycleLabel = normalizedCycle === 'yearly' ? 'Annuel (12 mois)' : 'Trimestriel (3 mois)';
     const description = `Abonnement Naforo ${plan.name} (${cycleLabel}) - ${paymentReference}`;
     const backofficeBase = (env.BACKOFFICE_URL || env.FRONTEND_URL).replace(/\/$/, '');
     const returnUrl = data.returnUrl
@@ -910,7 +918,7 @@ export class SubscriptionsService {
           payment_reference: paymentReference,
           organization_id: organizationId,
           plan_code: plan.code,
-          billing_cycle: data.billingCycle,
+          billing_cycle: normalizedCycle,
         },
       });
 
@@ -925,7 +933,7 @@ export class SubscriptionsService {
       organizationId,
       subscriptionId: activeSub!.id,
       targetPlanId: plan.id,
-      billingCycle: data.billingCycle,
+      billingCycle: normalizedCycle,
       amountXof: price,
       paymentMethod: 'saspay',
       transactionNumber: saspayId,
@@ -947,7 +955,7 @@ export class SubscriptionsService {
             mode: data.mode,
             gatewayMode: saspayClient.getMode(),
             planCode: plan.code,
-            billingCycle: data.billingCycle,
+            billingCycle: normalizedCycle,
             amountXof: price,
             checkoutUrl: checkoutUrl || null,
           },

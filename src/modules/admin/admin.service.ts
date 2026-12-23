@@ -159,11 +159,13 @@ export async function getAdvancedStats() {
   const thisMonthGmv = Number(rentPaymentThisMonthAgg._sum.amount || 0);
   const lastMonthGmv = Number(rentPaymentLastMonthAgg._sum.amount || 0);
 
-  // MRR estimation based on active paid plans
+  // MRR estimation based on active paid plans (priceMonthlyXof stocke le tarif trimestriel pour 3 mois)
   const mrr = activePaidSubscriptions.reduce((acc, sub) => {
-    return acc + Number(sub.plan?.priceMonthlyXof || 0);
+    return acc + Math.round(Number(sub.plan?.priceMonthlyXof || 0) / 3);
   }, 0);
-  const arr = mrr * 12;
+  const arr = activePaidSubscriptions.reduce((acc, sub) => {
+    return acc + Number(sub.plan?.priceMonthlyXof || 0) * 4;
+  }, 0);
 
   // Occupancy rate
   const occupancyRate = totalProperties > 0 ? Math.round((occupiedProperties / totalProperties) * 100) : 0;

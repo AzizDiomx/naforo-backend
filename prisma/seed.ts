@@ -57,8 +57,8 @@ async function main() {
     where: { code: 'pro' },
     update: {
       name: 'Pro / Sérénité',
-      description: 'Formule Recommandée — Jusqu\'à 15 biens immobiliers',
-      priceMonthlyXof: 24900,
+      description: 'Formule Recommandée — Jusqu\'à 15 biens immobiliers (Facturation trimestrielle 3 mois)',
+      priceMonthlyXof: 34900,
       yearlyDiscountPercent: 20,
       maxProperties: 15,
       maxTenants: 15,
@@ -68,8 +68,8 @@ async function main() {
     create: {
       name: 'Pro / Sérénité',
       code: 'pro',
-      description: 'Formule Recommandée — Jusqu\'à 15 biens immobiliers',
-      priceMonthlyXof: 24900,
+      description: 'Formule Recommandée — Jusqu\'à 15 biens immobiliers (Facturation trimestrielle 3 mois)',
+      priceMonthlyXof: 34900,
       yearlyDiscountPercent: 20,
       maxProperties: 15,
       maxTenants: 15,
@@ -82,8 +82,8 @@ async function main() {
     where: { code: 'expert' },
     update: {
       name: 'Expert / Agence',
-      description: 'Multi-Parcs & Agences Immobilières (Biens illimités)',
-      priceMonthlyXof: 79900,
+      description: 'Multi-Parcs & Agences Immobilières — Biens illimités (Facturation trimestrielle 3 mois)',
+      priceMonthlyXof: 99900,
       yearlyDiscountPercent: 20,
       maxProperties: 9999,
       maxTenants: 9999,
@@ -93,8 +93,8 @@ async function main() {
     create: {
       name: 'Expert / Agence',
       code: 'expert',
-      description: 'Multi-Parcs & Agences Immobilières (Biens illimités)',
-      priceMonthlyXof: 79900,
+      description: 'Multi-Parcs & Agences Immobilières — Biens illimités (Facturation trimestrielle 3 mois)',
+      priceMonthlyXof: 99900,
       yearlyDiscountPercent: 20,
       maxProperties: 9999,
       maxTenants: 9999,

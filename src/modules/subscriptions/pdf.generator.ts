@@ -115,8 +115,8 @@ export async function generateSubscriptionInvoicePdf(
   doc.fillColor(textMuted).font('Helvetica').fontSize(8);
   doc.text(`Date d'émission : ${formatDate(payment.paymentDate)}`, rightX, 60, { align: 'right', width: rightW });
 
-  const isYearly = payment.billingCycle === 'yearly' || payment.amountXof > 100000;
-  doc.text(`Période : ${isYearly ? 'Formule Annuelle (12 mois)' : 'Formule Mensuelle (30 jours)'}`, rightX, 72, { align: 'right', width: rightW });
+  const isYearly = payment.billingCycle === 'yearly';
+  doc.text(`Période : ${isYearly ? 'Formule Annuelle (12 mois)' : 'Formule Trimestrielle (3 mois)'}`, rightX, 72, { align: 'right', width: rightW });
 
   // Paid Status Badge
   doc.roundedRect(440, 88, 115, 20, 10).fillAndStroke(bgEmeraldLight, accentEmerald);
@@ -195,11 +195,11 @@ export async function generateSubscriptionInvoicePdf(
   doc.text(`Au ${formatDate(payment.subscription.endDate)}`, 250, rowY + 26);
   doc.fillColor(accentEmerald).font('Helvetica').fontSize(7.5);
   const diffDays = Math.round((new Date(payment.subscription.endDate).getTime() - new Date(payment.subscription.startDate).getTime()) / (1000 * 60 * 60 * 24));
-  doc.text(`(${diffDays > 0 ? diffDays : 30} jours d'accès actif)`, 250, rowY + 40);
+  doc.text(`(${diffDays > 0 ? diffDays : (isYearly ? 365 : 90)} jours d'accès actif)`, 250, rowY + 40);
 
   // Billing Cycle (Col 3)
   doc.fillColor(textDark).font('Helvetica-Bold').fontSize(8.5);
-  doc.text(isYearly ? 'Annuel' : 'Mensuel', 370, rowY + 12);
+  doc.text(isYearly ? 'Annuel (12 mois)' : 'Trimestriel (3 mois)', 370, rowY + 12);
   if (isYearly) {
     doc.fillColor(accentGold).font('Helvetica').fontSize(7.5);
     doc.text('(-20% remise incluse)', 370, rowY + 26);

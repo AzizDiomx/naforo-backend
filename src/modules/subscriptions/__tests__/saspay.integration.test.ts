@@ -272,8 +272,8 @@ async function main() {
     organizationId: 'org-uuid-1',
     subscriptionId: 'sub-uuid-1',
     targetPlanId: 'plan-pro-uuid',
-    billingCycle: 'monthly',
-    amountXof: 24900,
+    billingCycle: 'quarterly',
+    amountXof: 34900,
     paymentMethod: 'saspay',
     transactionNumber: 'sess_saspay_999',
     paymentDate: new Date(),
@@ -295,6 +295,7 @@ async function main() {
   };
 
   let subscriptionUpdateCalls = 0;
+  let lastSubUpdateData: any = null;
   let orgUpdateCalls = 0;
   let pdfGeneratedCount = 0;
 
@@ -310,7 +311,7 @@ async function main() {
     name: 'Pro / Sérénité',
     code: 'pro',
     description: 'Formule Recommandée',
-    priceMonthlyXof: 24900,
+    priceMonthlyXof: 34900,
     yearlyDiscountPercent: 20,
     maxProperties: 15,
     maxLots: 5,
@@ -335,8 +336,9 @@ async function main() {
   };
 
   (prisma as any).subscription = {
-    update: async () => {
+    update: async (args: any) => {
       subscriptionUpdateCalls += 1;
+      lastSubUpdateData = args?.data || null;
       return {};
     },
   };
@@ -463,6 +465,11 @@ async function main() {
     assert.strictEqual(res.status, 'validated');
     assert.strictEqual(res.activated, true);
     assert.strictEqual(subscriptionUpdateCalls, 1);
+    const diffDays = Math.round(
+      (new Date(lastSubUpdateData.endDate).getTime() - new Date(lastSubUpdateData.startDate).getTime()) /
+        (1000 * 60 * 60 * 24)
+    );
+    assert.strictEqual(diffDays, 90, 'Le cycle trimestriel doit activer exactement 90 jours (3 mois)');
   });
 
   global.fetch = originalFetch;

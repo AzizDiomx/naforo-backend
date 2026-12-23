@@ -15,10 +15,16 @@ export const CreatePlanSchema = z.object({
   }),
 });
 
+// Cycle de facturation : Trimestriel (3 mois) ou Annuel (12 mois = 4 trimestres - remise)
+// 'monthly' reste accepté en alias rétrocompatible et est normalisé en 'quarterly'
+const BillingCycleSchema = z
+  .enum(['quarterly', 'yearly', 'monthly'])
+  .transform((val): 'quarterly' | 'yearly' => (val === 'yearly' ? 'yearly' : 'quarterly'));
+
 export const DeclareSubscriptionPaymentSchema = z.object({
   body: z.object({
     planId: z.string().uuid('L\'ID du forfait doit être un UUID valide'),
-    billingCycle: z.enum(['monthly', 'yearly']),
+    billingCycle: BillingCycleSchema,
     paymentMethod: z.enum(['orange_money', 'mtn_money', 'moov_money', 'wave', 'bank_transfer', 'cash', 'card', 'saspay']),
     transactionNumber: z.string().optional(),
     paymentDate: z.string().datetime()
@@ -30,7 +36,7 @@ export const DeclareSubscriptionPaymentSchema = z.object({
 export const InitiateSaspayPaymentSchema = z.object({
   body: z.object({
     planId: z.string().uuid('L\'ID du forfait doit être un UUID valide'),
-    billingCycle: z.enum(['monthly', 'yearly']),
+    billingCycle: BillingCycleSchema,
     mode: z.enum(['checkout', 'softpay']).default('checkout'),
     // Champs optionnels requis uniquement pour le mode Softpay (Push direct Mobile Money)
     country: z.string().length(2, 'Code pays ISO sur 2 lettres requis (ex: CI, BJ, SN)').optional(),
